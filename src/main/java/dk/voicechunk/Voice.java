@@ -5,6 +5,11 @@ import io.github.givimad.whisperjni.WhisperFullParams;
 import io.github.givimad.whisperjni.WhisperJNI;
 import javax.sound.sampled.*;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.nio.file.StandardCopyOption;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -51,6 +56,45 @@ public class Voice {
         Thread t = new Thread(r, name);
         t.setDaemon(true);
         t.start();
+    }
+
+    private static boolean libraryLoaded = false;
+
+    private static synchronized void loadLibraryOnce() throws Exception {
+        if (!libraryLoaded) {
+            WhisperJNI.loadLibrary();
+            libraryLoaded = true;
+        }
+    }
+
+    /** Finder sprogmodellen, eller henter den første gang (ca. 470 MB). */
+    private static synchronized Path model() throws Exception {
+        Files.createDirectories(Config.dir());
+        for (String name : new String[]{"ggml-small.bin", "ggml-base.bin"}) {
+            Path found = Config.dir().resolve(name);
+            if (Files.exists(found)) return found;
+        }
+        Path target = Config.dir().resolve("ggml-small.bin");
+        Path part = Config.dir().resolve("ggml-small.bin.part");
+        var connection = URI.create(
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin")
+            .toURL().openConnection();
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(30000);
+        long total = connection.getContentLengthLong();
+        try (InputStream in = connection.getInputStream();
+             OutputStream out = Files.newOutputStream(part)) {
+            byte[] buffer = new byte[65536];
+            long done = 0;
+            for (int n; (n = in.read(buffer)) != -1; ) {
+                out.write(buffer, 0, n);
+                done += n;
+                status = "Henter sprogmodel: " + (total > 0 ? done * 100 / total + " %" : done / 1000000 + " MB");
+            }
+            if (total > 0 && done != total) throw new IOException("Download blev afbrudt");
+        }
+        Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+        return target;
     }
 
     private class Session {
@@ -115,15 +159,11 @@ public class Voice {
         }
 
         void transcribe() {
-            Path model = Config.dir().resolve("ggml-small.bin");
-            if (!Files.exists(model)) model = Config.dir().resolve("ggml-base.bin");
-            if (!Files.exists(model)) {
-                status = "Sprogmodel mangler i config/voicechunk";
-                return;
-            }
             try {
+                Path model = model();
+                if (!running) return;
                 status = "Indlæser sprogmodel...";
-                WhisperJNI.loadLibrary();
+                loadLibraryOnce();
                 WhisperJNI whisper = new WhisperJNI();
                 try (WhisperContext ctx = whisper.init(model)) {
                     status = "Lytter";

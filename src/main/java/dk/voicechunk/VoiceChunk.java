@@ -37,6 +37,11 @@ public class VoiceChunk implements ClientModInitializer {
                 started[0] = true;
                 voice.restart(config);
             }
+            // Vis status over hotbaren, indtil modet lytter
+            if (mc.player != null && mc.screen == null && mc.player.tickCount % 20 == 0
+                    && config.micOn && !Voice.status.equals("Lytter")) {
+                mc.player.displayClientMessage(Component.literal("Voice Chunk: " + Voice.status), true);
+            }
             while (key.consumeClick()) mc.setScreen(new SettingsScreen());
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> ChunkRemover.tick());

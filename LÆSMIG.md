@@ -7,11 +7,10 @@
 4. Kør `gradlew build` (Windows) eller `./gradlew build` (Mac/Linux).
 5. Modet ligger i `build/libs/voicechunk-1.0.0.jar`.
 
-## Installer
-1. Installer Fabric Loader til 1.21.1.
-2. Læg modet og Fabric API i `.minecraft/mods`.
-3. Hent `ggml-small.bin` (bedst til dansk) eller `ggml-base.bin` (hurtigere) fra
-   `huggingface.co/ggerganov/whisper.cpp`, og læg den i `.minecraft/config/voicechunk/`.
+## Installer (Lunar Client)
+1. Vælg Fabric og Minecraft 1.21.1.
+2. Tilføj `voicechunk-1.0.0.jar` under profilens fane Mods.
+3. Første gang henter modet selv sprogmodellen (ca. 470 MB). Følg status over hotbaren.
 
 ## Brug
 Tryk **K** for indstillinger. Stå på en blok, og sig dens navn, f.eks. "sten" eller "jord".
